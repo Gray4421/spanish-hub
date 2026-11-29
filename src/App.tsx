@@ -2404,12 +2404,12 @@ function MegaExamTab() {
   const generateMegaExam = () => {
     const list: Array<{ id: string; sectionTitle: string; question: string; options: string[]; correctAnswer: number; explanation: string }> = [];
 
-    // SECTION 1: Vocabulary Matching (10 questions from Ch4 & Ch5)
-    const allVocab = [...CHAPTER_4_VOCAB, ...CHAPTER_5_VOCAB].sort(() => Math.random() - 0.5).slice(0, 10);
-    allVocab.forEach((v, idx) => {
+    // SECTION 1: Chapter 5 Vocabulary Matching (EVERY single Ch5 vocab item)
+    const ch5Vocab = [...CHAPTER_5_VOCAB].sort(() => Math.random() - 0.5);
+    ch5Vocab.forEach((v, idx) => {
       const askSpanish = Math.random() < 0.5;
       const correctOpt = askSpanish ? v.spanish : v.english;
-      const distractors = [...CHAPTER_4_VOCAB, ...CHAPTER_5_VOCAB]
+      const distractors = CHAPTER_5_VOCAB
         .filter(x => x.id !== v.id)
         .sort(() => Math.random() - 0.5)
         .slice(0, 3)
@@ -2417,7 +2417,7 @@ function MegaExamTab() {
       const options = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
       list.push({
         id: 'sec1-' + idx,
-        sectionTitle: 'Section 1: Vocabulary Matching',
+        sectionTitle: 'Section 1: Chapter 5 Vocabulary Matching',
         question: askSpanish ? `[Matching] What is the Spanish translation for "${v.english}"?` : `[Matching] What does "${v.spanish}" mean in English?`,
         options,
         correctAnswer: options.indexOf(correctOpt),
@@ -2425,29 +2425,31 @@ function MegaExamTab() {
       });
     });
 
-    // SECTION 2: Verb Charts (Fill-in-the-Blank) (5 questions)
-    const allVerbs = [...CHAPTER_4_VERBS, ...CHAPTER_5_VERBS];
-    allVerbs.sort(() => Math.random() - 0.5).slice(0, 5).forEach((v, idx) => {
-      const pronouns = ['yo', 'tu', 'el', 'nosotros', 'ellos'];
-      const p = pronouns[Math.floor(Math.random() * pronouns.length)];
-      const correctForm = (v.forms as any)[p];
-      const distractors = allVerbs
-        .flatMap(other => Object.values(other.forms))
-        .filter(f => f !== correctForm)
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 3);
-      const options = [correctForm, ...distractors].sort(() => Math.random() - 0.5);
-      list.push({
-        id: 'sec2-' + idx,
-        sectionTitle: 'Section 2: Verb Charts (Fill-in-the-Blank)',
-        question: `[Chart Fill-in] Verb "${v.verb}" (${v.meaning}) for pronoun "${p}": ___`,
-        options,
-        correctAnswer: options.indexOf(correctForm),
-        explanation: `For "${v.verb}", the "${p}" form is "${correctForm}".`
+    // SECTION 2: Chapter 5 Verb Charts (Fill-in-the-Blank) (Every Ch5 verb x every pronoun)
+    const ch5Verbs = [...CHAPTER_5_VERBS];
+    const pronouns = ['yo', 'tu', 'el', 'nosotros', 'ellos'] as const;
+    let verbIdx = 0;
+    ch5Verbs.forEach((v) => {
+      pronouns.forEach((p) => {
+        const correctForm = v.forms[p];
+        const distractors = ch5Verbs
+          .flatMap(other => Object.values(other.forms))
+          .filter(f => f !== correctForm)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3);
+        const options = [correctForm, ...distractors].sort(() => Math.random() - 0.5);
+        list.push({
+          id: 'sec2-' + verbIdx++,
+          sectionTitle: 'Section 2: Chapter 5 Verb Charts (All Conjugations)',
+          question: `[Chart Fill-in] Chapter 5 Verb "${v.verb}" (${v.meaning}) for pronoun "${p}": ___`,
+          options,
+          correctAnswer: options.indexOf(correctForm),
+          explanation: `For Chapter 5 verb "${v.verb}", the "${p}" form is "${correctForm}".`
+        });
       });
     });
 
-    // SECTION 3: Grammar (Fill-in-the-Blank) (4 questions)
+    // SECTION 3: Chapter 5 Grammar (Fill-in-the-Blank)
     const grammarQuestions = [
       {
         q: '[Grammar Fill-in] Yo ___ que estudiar para el examen.',
@@ -2468,17 +2470,29 @@ function MegaExamTab() {
         exp: 'Preposition "a" + "el" combine into "al".'
       },
       {
+        q: '[Grammar Fill-in] El cuaderno es ___ profesor.',
+        correct: 'del',
+        distractors: ['al', 'de la', 'en el'],
+        exp: 'Preposition "de" + "el" combine into "del".'
+      },
+      {
         q: '[Grammar Fill-in] ¿___ vas? Voy a la biblioteca.',
         correct: '¿Adónde?',
         distractors: ['¿Cuándo?', '¿Quién?', '¿Qué?'],
         exp: 'Asking destination uses "¿Adónde?".'
+      },
+      {
+        q: '[Grammar Fill-in] ¿___ es la clase de español? Es a las diez.',
+        correct: '¿Cuándo?',
+        distractors: ['¿Dónde?', '¿Quién?', '¿Cómo?'],
+        exp: 'Asking time/when uses "¿Cuándo?".'
       }
     ];
     grammarQuestions.forEach((g, idx) => {
       const options = [g.correct, ...g.distractors].sort(() => Math.random() - 0.5);
       list.push({
         id: 'sec3-' + idx,
-        sectionTitle: 'Section 3: Grammar (Fill-in-the-Blank)',
+        sectionTitle: 'Section 3: Chapter 5 Grammar (Fill-in-the-Blank)',
         question: g.q,
         options,
         correctAnswer: options.indexOf(g.correct),
@@ -2486,9 +2500,8 @@ function MegaExamTab() {
       });
     });
 
-    // SECTION 4: Random Words (Notebook Verbs) (4 questions)
-    const nbPool = [...NOTEBOOK_RANDOM_WORDS].sort(() => Math.random() - 0.5).slice(0, 4);
-    nbPool.forEach((w, idx) => {
+    // SECTION 4: Random Words (Notebook Verbs) (EVERY notebook word)
+    NOTEBOOK_RANDOM_WORDS.forEach((w, idx) => {
       const askSpanish = Math.random() < 0.5;
       const correctOpt = askSpanish ? w.spanish : w.english;
       const distractors = NOTEBOOK_RANDOM_WORDS
@@ -2499,20 +2512,20 @@ function MegaExamTab() {
       const options = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
       list.push({
         id: 'sec4-' + idx,
-        sectionTitle: 'Section 4: Random Words (Notebook Verbs)',
+        sectionTitle: 'Section 4: Random Words (Notebook Verbs - All)',
         question: askSpanish ? `[Random Words] Notebook verb "${w.english}" in Spanish:` : `[Random Words] Notebook verb "${w.spanish}" in English:`,
         options,
         correctAnswer: options.indexOf(correctOpt),
-        explanation: `[Notebook] ${w.english} = ${w.spanish}.`
+        explanation: `[Notebook] ${w.english} = ${w.spanish}. (${w.note})`
       });
     });
 
-    // SECTION 5: Days & Months (4 questions)
-    const dmPool = [...DAYS_OF_WEEK, ...MONTHS_OF_YEAR].sort(() => Math.random() - 0.5).slice(0, 4);
-    dmPool.forEach((item, idx) => {
+    // SECTION 5: Days of the Week & Months of the Year (EVERY day & month)
+    const allDaysMonths = [...DAYS_OF_WEEK, ...MONTHS_OF_YEAR];
+    allDaysMonths.forEach((item, idx) => {
       const askSpanish = Math.random() < 0.5;
       const correctOpt = askSpanish ? item.spanish : item.english;
-      const distractors = [...DAYS_OF_WEEK, ...MONTHS_OF_YEAR]
+      const distractors = allDaysMonths
         .filter(x => x.id !== item.id)
         .sort(() => Math.random() - 0.5)
         .slice(0, 3)
@@ -2520,7 +2533,7 @@ function MegaExamTab() {
       const options = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
       list.push({
         id: 'sec5-' + idx,
-        sectionTitle: 'Section 5: Days & Months',
+        sectionTitle: 'Section 5: Days & Months (All)',
         question: askSpanish ? `[Calendar] Spanish word for "${item.english}":` : `[Calendar] English meaning of "${item.spanish}":`,
         options,
         correctAnswer: options.indexOf(correctOpt),
@@ -2645,8 +2658,8 @@ function MegaExamTab() {
       {/* Normal View (Intro / Results) */}
       <div className="space-y-6 animate-fadeIn max-w-3xl mx-auto">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-white">Massive Comprehensive Master Exam</h2>
-          <p className="text-xs text-slate-400">Covers everything (Vocab Matching, Verb Chart Fill-ins, Grammar, Random Words, Days &amp; Months — No numbers or clocks)!</p>
+          <h2 className="text-2xl font-bold text-white">Chapter 5 Master Exam (All Content)</h2>
+          <p className="text-xs text-slate-400">Covers 100% of Chapter 5 (Vocab Matching, Verb Chart Fill-ins, Grammar, Random Words, Days &amp; Months — No Chapter 4, numbers, or clocks)!</p>
         </div>
 
         {examState === 'intro' && (
@@ -2655,16 +2668,16 @@ function MegaExamTab() {
               <GraduationCap className="w-10 h-10 text-white" />
             </div>
             <div className="max-w-md mx-auto space-y-3">
-              <h3 className="text-xl font-bold text-white">Ultimate Sectionized Master Exam</h3>
+              <h3 className="text-xl font-bold text-white">Chapter 5 Full-Screen Master Exam</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                This exam is divided into 6 distinct sections covering every topic. Upon starting, the exam enters **Full-Screen Lockdown Mode** until you finish and submit. You receive 1 point per correct question at the very end.
+                This exam covers every single Chapter 5 vocabulary term, verb conjugation form, notebook random word, and calendar day/month in 5 distinct sections. Upon starting, it enters **Full-Screen Lockdown Mode** until submission. You receive 1 point per correct question at the very end.
               </p>
             </div>
             <button
               onClick={generateMegaExam}
               className="px-8 py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-purple-600 to-indigo-600 hover:opacity-90 text-white font-extrabold text-sm shadow-xl shadow-rose-600/30 transition"
             >
-              Start Full-Screen Master Exam
+              Start Full-Screen Chapter 5 Exam
             </button>
           </div>
         )}
