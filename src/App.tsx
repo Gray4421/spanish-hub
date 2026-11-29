@@ -76,7 +76,7 @@ function speakSpanish(text: string) {
 
 export default function App() {
   const [currentChapter, setCurrentChapter] = useState<'chapter4' | 'chapter5'>('chapter5');
-  const [activeTab, setActiveTab] = useState<'overview' | 'vocab' | 'numbers' | 'clocks' | 'verbs' | 'grammar' | 'randomWords' | 'daysMonths' | 'quiz'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'vocab' | 'numbers' | 'clocks' | 'verbs' | 'grammar' | 'randomWords' | 'daysMonths' | 'customVocabQuiz' | 'megaExam' | 'quiz'>('overview');
 
   const vocabData = currentChapter === 'chapter4' ? CHAPTER_4_VOCAB : CHAPTER_5_VOCAB;
   const verbData = currentChapter === 'chapter4' ? CHAPTER_4_VERBS : CHAPTER_5_VERBS;
@@ -136,7 +136,9 @@ export default function App() {
           <NavLink active={activeTab === 'grammar'} onClick={() => setActiveTab('grammar')} icon={<FileText className="w-4 h-4" />} label="Grammar" />
           <NavLink active={activeTab === 'randomWords'} onClick={() => setActiveTab('randomWords')} icon={<Shuffle className="w-4 h-4" />} label="Random Words" />
           <NavLink active={activeTab === 'daysMonths'} onClick={() => setActiveTab('daysMonths')} icon={<Calendar className="w-4 h-4" />} label="Days & Months" />
-          <NavLink active={activeTab === 'quiz'} onClick={() => setActiveTab('quiz')} icon={<Award className="w-4 h-4" />} label="Vocab Quizzes" highlight />
+          <NavLink active={activeTab === 'customVocabQuiz'} onClick={() => setActiveTab('customVocabQuiz')} icon={<Layers className="w-4 h-4" />} label="Custom Vocab Quiz" />
+          <NavLink active={activeTab === 'megaExam'} onClick={() => setActiveTab('megaExam')} icon={<Award className="w-4 h-4" />} label="Massive Exam (All)" highlight />
+          <NavLink active={activeTab === 'quiz'} onClick={() => setActiveTab('quiz')} icon={<Award className="w-4 h-4" />} label="Vocab Quizzes" />
         </nav>
       </header>
 
@@ -150,6 +152,8 @@ export default function App() {
         <MobileNavLink active={activeTab === 'grammar'} onClick={() => setActiveTab('grammar')} label="Grammar" />
         <MobileNavLink active={activeTab === 'randomWords'} onClick={() => setActiveTab('randomWords')} label="Random Words" />
         <MobileNavLink active={activeTab === 'daysMonths'} onClick={() => setActiveTab('daysMonths')} label="Days & Months" />
+        <MobileNavLink active={activeTab === 'customVocabQuiz'} onClick={() => setActiveTab('customVocabQuiz')} label="Custom Vocab" />
+        <MobileNavLink active={activeTab === 'megaExam'} onClick={() => setActiveTab('megaExam')} label="Massive Exam" />
         <MobileNavLink active={activeTab === 'quiz'} onClick={() => setActiveTab('quiz')} label="Vocab Quizzes" />
       </div>
 
@@ -163,6 +167,8 @@ export default function App() {
         {activeTab === 'grammar' && <GrammarTab currentChapter={currentChapter} />}
         {activeTab === 'randomWords' && <RandomWordsTab />}
         {activeTab === 'daysMonths' && <DaysMonthsTab />}
+        {activeTab === 'customVocabQuiz' && <CustomVocabQuizTab />}
+        {activeTab === 'megaExam' && <MegaExamTab />}
         {activeTab === 'quiz' && <QuizTab currentChapter={currentChapter} quizData={quizData} />}
       </main>
 
@@ -2089,6 +2095,566 @@ function DaysMonthsTab() {
             </div>
           </div>
         )
+      )}
+    </div>
+  );
+}
+
+// --- CUSTOM VOCAB QUIZ MAKER TAB ---
+function CustomVocabQuizTab() {
+  const [selectedChapter, setSelectedChapter] = useState<'all' | 'chapter4' | 'chapter5'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [questionCount, setQuestionCount] = useState<number>(10);
+  const [direction, setDirection] = useState<'en-es' | 'es-en' | 'mixed'>('en-es');
+  
+  const [quizState, setQuizState] = useState<'config' | 'active' | 'results'>('config');
+  const [questions, setQuestions] = useState<Array<{ id: string; question: string; options: string[]; correctAnswer: number; explanation: string }>>([]);
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
+  const [score, setScore] = useState<number>(0);
+
+  const allVocab = [
+    ...CHAPTER_4_VOCAB.map(v => ({ ...v, chapter: 'Chapter 4' })),
+    ...CHAPTER_5_VOCAB.map(v => ({ ...v, chapter: 'Chapter 5' }))
+  ];
+
+  const availableCategories = ['All', ...Array.from(new Set(allVocab.map(v => v.category)))];
+
+  const startCustomQuiz = () => {
+    let pool = allVocab;
+    if (selectedChapter === 'chapter4') pool = pool.filter(v => v.chapter === 'Chapter 4');
+    if (selectedChapter === 'chapter5') pool = pool.filter(v => v.chapter === 'Chapter 5');
+    if (selectedCategory !== 'All') pool = pool.filter(v => v.category === selectedCategory);
+
+    const shuffledPool = [...pool].sort(() => Math.random() - 0.5);
+    const sliceCount = questionCount === -1 ? shuffledPool.length : Math.min(questionCount, shuffledPool.length);
+    const selectedItems = shuffledPool.slice(0, Math.max(5, sliceCount));
+
+    const generated = selectedItems.map((item, idx) => {
+      const askSpanish = direction === 'en-es' ? true : direction === 'es-en' ? false : Math.random() < 0.5;
+      const qText = askSpanish ? `What is the Spanish for "${item.english}"?` : `What does "${item.spanish}" mean in English?`;
+      const correctOpt = askSpanish ? item.spanish : item.english;
+
+      const distractors = allVocab
+        .filter(v => v.id !== item.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map(v => askSpanish ? v.spanish : v.english);
+
+      const options = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
+      const correctAnswer = options.indexOf(correctOpt);
+
+      return {
+        id: item.id + '-' + idx,
+        question: qText,
+        options,
+        correctAnswer,
+        explanation: `${item.spanish} means ${item.english} (${item.category}).`
+      };
+    });
+
+    setQuestions(generated);
+    setCurrentIndex(0);
+    setSelectedAnswers({});
+    setScore(0);
+    setQuizState('active');
+  };
+
+  const handleSubmitQuiz = () => {
+    let correctCount = 0;
+    questions.forEach((q, idx) => {
+      if (selectedAnswers[idx] === q.correctAnswer) correctCount++;
+    });
+    setScore(correctCount);
+    setQuizState('results');
+  };
+
+  const progressPct = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0;
+  const answeredCount = Object.keys(selectedAnswers).length;
+
+  return (
+    <div className="space-y-6 animate-fadeIn max-w-3xl mx-auto">
+      <div className="text-center">
+        <h2 className="text-2xl font-bold text-white">Custom Vocabulary Quiz Maker</h2>
+        <p className="text-xs text-slate-400">Tailor your vocab quiz by chapter, category, direction, and question count.</p>
+      </div>
+
+      {quizState === 'config' && (
+        <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 shadow-xl space-y-6">
+          <div className="space-y-4">
+            <div>
+              <label className="text-xs font-semibold text-slate-300 block mb-2">1. Select Chapter Scope:</label>
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { key: 'all', label: 'All Chapters' },
+                  { key: 'chapter4', label: 'Chapter 4' },
+                  { key: 'chapter5', label: 'Chapter 5' }
+                ].map(c => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => setSelectedChapter(c.key as any)}
+                    className={`py-3 rounded-xl border text-xs font-semibold transition ${
+                      selectedChapter === c.key ? 'bg-indigo-600 border-indigo-500 text-white shadow' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-300 block mb-2">2. Select Vocab Category:</label>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-indigo-500"
+              >
+                {availableCategories.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-300 block mb-2">3. Question Count:</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[10, 20, 30, -1].map(n => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setQuestionCount(n)}
+                      className={`py-2 rounded-xl border text-xs font-semibold transition ${
+                        questionCount === n ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {n === -1 ? 'All' : n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-300 block mb-2">4. Translation Direction:</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { key: 'en-es', label: 'EN → ES' },
+                    { key: 'es-en', label: 'ES → EN' },
+                    { key: 'mixed', label: 'Mixed' }
+                  ].map(d => (
+                    <button
+                      key={d.key}
+                      type="button"
+                      onClick={() => setDirection(d.key as any)}
+                      className={`py-2 rounded-xl border text-xs font-semibold transition ${
+                        direction === d.key ? 'bg-purple-600 border-purple-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={startCustomQuiz}
+            className="w-full py-4 rounded-xl bg-gradient-to-r from-indigo-600 to-rose-600 hover:opacity-90 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2"
+          >
+            <Sparkles className="w-4 h-4" /> Start Custom Vocab Quiz
+          </button>
+        </div>
+      )}
+
+      {quizState === 'active' && questions.length > 0 && (
+        <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 shadow-2xl space-y-6">
+          <div className="space-y-3 pb-4 border-b border-slate-800">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-indigo-400">
+                Question {currentIndex + 1} of {questions.length} ({answeredCount} answered)
+              </span>
+              <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold">
+                Custom Vocab Quiz
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-bold text-white mb-4">{questions[currentIndex].question}</h3>
+            <div className="space-y-3">
+              {questions[currentIndex].options.map((opt, idx) => {
+                const isSelected = selectedAnswers[currentIndex] === idx;
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedAnswers(prev => ({ ...prev, [currentIndex]: idx }))}
+                    className={`p-4 rounded-xl border cursor-pointer transition flex items-center gap-3 ${
+                      isSelected ? 'border-indigo-500 bg-indigo-950/40 text-white font-medium' : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs ${isSelected ? 'border-indigo-400 bg-indigo-600 text-white' : 'border-slate-700 text-slate-500'}`}>
+                      {String.fromCharCode(65 + idx)}
+                    </div>
+                    <span>{opt}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-4 border-t border-slate-800">
+            <button
+              onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
+              disabled={currentIndex === 0}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-200 transition"
+            >
+              Previous
+            </button>
+            <button
+              onClick={() => setQuizState('config')}
+              className="text-xs text-slate-500 hover:text-slate-300 transition"
+            >
+              Configure New Quiz
+            </button>
+            {currentIndex < questions.length - 1 ? (
+              <button
+                onClick={() => setCurrentIndex(prev => prev + 1)}
+                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition shadow-md shadow-indigo-600/30"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                onClick={handleSubmitQuiz}
+                className="px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-90 text-xs font-semibold text-white transition shadow-md shadow-emerald-600/30 flex items-center gap-2"
+              >
+                <Check className="w-4 h-4" /> Submit Quiz
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {quizState === 'results' && (
+        <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 text-center shadow-2xl space-y-6">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-indigo-600 to-rose-500 flex items-center justify-center mx-auto shadow-xl">
+            <Award className="w-10 h-10 text-white" />
+          </div>
+          <div>
+            <h3 className="text-2xl font-black text-white mb-2">Custom Quiz Complete!</h3>
+            <p className="text-sm text-slate-400">
+              You scored <span className="text-indigo-400 font-bold">{score}</span> out of <span className="text-white font-bold">{questions.length}</span> ({Math.round((score / questions.length) * 100)}%)
+            </p>
+          </div>
+          <div className="text-left space-y-4 max-h-96 overflow-y-auto pr-2">
+            <h4 className="font-bold text-white text-sm">Review Answers:</h4>
+            {questions.map((q, i) => {
+              const userAns = selectedAnswers[i];
+              const isCorrect = userAns === q.correctAnswer;
+              return (
+                <div key={q.id} className={`p-4 rounded-xl border ${isCorrect ? 'border-emerald-500/40 bg-emerald-950/10' : 'border-rose-500/40 bg-rose-950/10'}`}>
+                  <div className="flex items-center gap-2 mb-1">
+                    {isCorrect ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <XCircle className="w-4 h-4 text-rose-400 shrink-0" />}
+                    <span className="text-xs font-bold text-white">Q{i + 1}: {q.question}</span>
+                  </div>
+                  <p className="text-xs text-slate-300 ml-6">
+                    Your answer: <span className={isCorrect ? 'text-emerald-300 font-semibold' : 'text-rose-300 font-semibold'}>{userAns !== undefined ? q.options[userAns] : 'None'}</span>
+                    {!isCorrect && <span className="block text-emerald-400 mt-1">Correct answer: {q.options[q.correctAnswer]}</span>}
+                  </p>
+                  <p className="text-[11px] text-slate-400 ml-6 mt-1 italic">{q.explanation}</p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => startCustomQuiz()}
+              className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition inline-flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" /> Retake With Same Settings
+            </button>
+            <button
+              onClick={() => setQuizState('config')}
+              className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition inline-flex items-center gap-2"
+            >
+              Change Quiz Settings
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- MEGA EXAM TAB (Chapter 5 Massive Comprehensive Exam) ---
+function MegaExamTab() {
+  const [examState, setExamState] = useState<'intro' | 'active' | 'results'>('intro');
+  const [examQuestions, setExamQuestions] = useState<Array<{ id: string; category: string; question: string; options: string[]; correctAnswer: number; explanation: string }>>([]);
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
+  const [score, setScore] = useState<number>(0);
+
+  const generateMegaExam = () => {
+    const questionsList: Array<{ id: string; category: string; question: string; options: string[]; correctAnswer: number; explanation: string }> = [];
+
+    // 1. Chapter 5 Vocab matching / translation (12 questions)
+    const ch5Vocab = [...CHAPTER_5_VOCAB].sort(() => Math.random() - 0.5).slice(0, 12);
+    ch5Vocab.forEach((v, idx) => {
+      const askSpanish = Math.random() < 0.5;
+      const correctOpt = askSpanish ? v.spanish : v.english;
+      const distractors = CHAPTER_5_VOCAB
+        .filter(x => x.id !== v.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map(x => askSpanish ? x.spanish : x.english);
+      const options = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
+      questionsList.push({
+        id: 'ch5-v-' + idx,
+        category: 'Chapter 5 Vocab (Matching)',
+        question: askSpanish ? `What is the Spanish for "${v.english}"?` : `What does "${v.spanish}" mean in English?`,
+        options,
+        correctAnswer: options.indexOf(correctOpt),
+        explanation: `[Vocab p.129] ${v.spanish} means ${v.english}.`
+      });
+    });
+
+    // 2. Notebook Regular Verbs & Ir (5 questions)
+    const nbWords = [...NOTEBOOK_RANDOM_WORDS].sort(() => Math.random() - 0.5).slice(0, 5);
+    nbWords.forEach((w, idx) => {
+      const askSpanish = Math.random() < 0.5;
+      const correctOpt = askSpanish ? w.spanish : w.english;
+      const distractors = NOTEBOOK_RANDOM_WORDS
+        .filter(x => x.id !== w.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map(x => askSpanish ? x.spanish : x.english);
+      const options = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
+      questionsList.push({
+        id: 'ch5-nb-' + idx,
+        category: 'Notebook Verbs',
+        question: askSpanish ? `Translate notebook verb "${w.english}" to Spanish:` : `Translate notebook verb "${w.spanish}" to English:`,
+        options,
+        correctAnswer: options.indexOf(correctOpt),
+        explanation: `[Notebook notes] ${w.english} = ${w.spanish}.`
+      });
+    });
+
+    // 3. Days & Months (4 questions)
+    const dmPool = [...DAYS_OF_WEEK, ...MONTHS_OF_YEAR].sort(() => Math.random() - 0.5).slice(0, 4);
+    dmPool.forEach((item, idx) => {
+      const askSpanish = Math.random() < 0.5;
+      const correctOpt = askSpanish ? item.spanish : item.english;
+      const distractors = [...DAYS_OF_WEEK, ...MONTHS_OF_YEAR]
+        .filter(x => x.id !== item.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map(x => askSpanish ? x.spanish : x.english);
+      const options = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
+      questionsList.push({
+        id: 'ch5-dm-' + idx,
+        category: 'Days & Months',
+        question: askSpanish ? `What is the Spanish for "${item.english}"?` : `What does "${item.spanish}" mean in English?`,
+        options,
+        correctAnswer: options.indexOf(correctOpt),
+        explanation: `[Calendar] ${item.spanish} is ${item.english}.`
+      });
+    });
+
+    // 4. Chapter 5 Verb Charts Fill-In (4 questions)
+    const ch5Verbs = [...CHAPTER_5_VERBS]; // ir, estar, contestar, beber, vivir
+    ch5Verbs.sort(() => Math.random() - 0.5).slice(0, 4).forEach((v, idx) => {
+      const pronouns = ['yo', 'tu', 'el', 'nosotros', 'ellos'];
+      const p = pronouns[Math.floor(Math.random() * pronouns.length)];
+      const correctForm = (v.forms as any)[p];
+      const distractors = ch5Verbs
+        .flatMap(other => Object.values(other.forms))
+        .filter(f => f !== correctForm)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+      const options = [correctForm, ...distractors].sort(() => Math.random() - 0.5);
+      questionsList.push({
+        id: 'ch5-verb-fill-' + idx,
+        category: 'Verb Chart Fill-in',
+        question: `Fill in the blank for verb "${v.verb}" (${v.meaning}) with pronoun "${p}":`,
+        options,
+        correctAnswer: options.indexOf(correctForm),
+        explanation: `[Verb Chart] For "${v.verb}", the "${p}" form is "${correctForm}".`
+      });
+    });
+
+    const finalExam = questionsList.sort(() => Math.random() - 0.5);
+    setExamQuestions(finalExam);
+    setCurrentIndex(0);
+    setSelectedAnswers({});
+    setScore(0);
+    setExamState('active');
+  };
+
+  const handleSubmitExam = () => {
+    let correctCount = 0;
+    examQuestions.forEach((q, idx) => {
+      if (selectedAnswers[idx] === q.correctAnswer) correctCount++;
+    });
+    setScore(correctCount);
+    setExamState('results');
+  };
+
+  const answeredCount = Object.keys(selectedAnswers).length;
+  const progressPct = examQuestions.length > 0 ? ((currentIndex + 1) / examQuestions.length) * 100 : 0;
+
+  return (
+    <div className="space-y-6 animate-fadeIn max-w-3xl mx-auto">
+      <div className="text-center">
+        <h2 className="text-2xl font-bold text-white">Chapter 5 Massive Comprehensive Exam</h2>
+        <p className="text-xs text-slate-400">Strict Chapter 5 exam covering Vocab matching, Notebook Verbs, Days &amp; Months, and Verb Chart Fill-ins.</p>
+      </div>
+
+      {examState === 'intro' && (
+        <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 text-center shadow-2xl space-y-6">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-rose-600 to-indigo-600 flex items-center justify-center mx-auto shadow-xl">
+            <GraduationCap className="w-10 h-10 text-white" />
+          </div>
+          <div className="max-w-md mx-auto space-y-3">
+            <h3 className="text-xl font-bold text-white">Chapter 5 Master Exam (Strict Mode)</h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Once you start this exam, you are locked in until completion. No per-question feedback is shown. At the very end, you will receive your final score (1 point per correct question).
+            </p>
+          </div>
+          <button
+            onClick={generateMegaExam}
+            className="px-8 py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-purple-600 to-indigo-600 hover:opacity-90 text-white font-extrabold text-sm shadow-xl shadow-rose-600/30 transition"
+          >
+            Start Chapter 5 Exam (Locked In)
+          </button>
+        </div>
+      )}
+
+      {examState === 'active' && examQuestions.length > 0 && (
+        <div className="rounded-3xl bg-slate-900 border-2 border-rose-500/50 p-8 shadow-2xl space-y-6">
+          <div className="bg-rose-950/40 border border-rose-500/30 px-4 py-2 rounded-xl flex items-center justify-between text-xs text-rose-300 font-semibold">
+            <span>🔒 Lockdown Mode Active: Complete all questions to submit.</span>
+            <span>1 Point per Question</span>
+          </div>
+
+          <div className="space-y-3 pb-4 border-b border-slate-800">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-indigo-400">
+                Question {currentIndex + 1} of {examQuestions.length} ({answeredCount} answered)
+              </span>
+              <span className="text-xs px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold uppercase tracking-wider">
+                {examQuestions[currentIndex].category}
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div className="h-full bg-rose-500 transition-all duration-300" style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-bold text-white mb-4">{examQuestions[currentIndex].question}</h3>
+            <div className="space-y-3">
+              {examQuestions[currentIndex].options.map((opt, idx) => {
+                const isSelected = selectedAnswers[currentIndex] === idx;
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedAnswers(prev => ({ ...prev, [currentIndex]: idx }))}
+                    className={`p-4 rounded-xl border cursor-pointer transition flex items-center gap-3 ${
+                      isSelected ? 'border-indigo-500 bg-indigo-950/40 text-white font-medium' : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs ${isSelected ? 'border-indigo-400 bg-indigo-600 text-white' : 'border-slate-700 text-slate-500'}`}>
+                      {String.fromCharCode(65 + idx)}
+                    </div>
+                    <span>{opt}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-4 border-t border-slate-800">
+            <button
+              onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
+              disabled={currentIndex === 0}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-200 transition"
+            >
+              Previous
+            </button>
+            <span className="text-xs text-slate-500">Answer all questions to grade</span>
+            {currentIndex < examQuestions.length - 1 ? (
+              <button
+                onClick={() => setCurrentIndex(prev => prev + 1)}
+                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition shadow-md shadow-indigo-600/30"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                onClick={handleSubmitExam}
+                className="px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-90 text-xs font-semibold text-white transition shadow-md shadow-emerald-600/30 flex items-center gap-2"
+              >
+                <Check className="w-4 h-4" /> Submit &amp; Get Final Score
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {examState === 'results' && (
+        <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 text-center shadow-2xl space-y-6">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-rose-600 to-indigo-600 flex items-center justify-center mx-auto shadow-xl">
+            <Award className="w-10 h-10 text-white" />
+          </div>
+          <div>
+            <h3 className="text-2xl font-black text-white mb-2">Chapter 5 Exam Complete!</h3>
+            <p className="text-sm text-slate-400">
+              Final Score: <span className="text-rose-400 font-extrabold text-xl">{score}</span> / <span className="text-white font-bold">{examQuestions.length}</span> points ({Math.round((score / examQuestions.length) * 100)}%)
+            </p>
+          </div>
+          <div className="text-left space-y-4 max-h-96 overflow-y-auto pr-2">
+            <h4 className="font-bold text-white text-sm">Exam Review &amp; Explanations:</h4>
+            {examQuestions.map((q, i) => {
+              const userAns = selectedAnswers[i];
+              const isCorrect = userAns === q.correctAnswer;
+              return (
+                <div key={q.id} className={`p-4 rounded-xl border ${isCorrect ? 'border-emerald-500/40 bg-emerald-950/10' : 'border-rose-500/40 bg-rose-950/10'}`}>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] uppercase font-bold text-rose-400 px-2 py-0.5 rounded bg-slate-800">{q.category}</span>
+                    {isCorrect ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <XCircle className="w-4 h-4 text-rose-400" />}
+                  </div>
+                  <div className="text-xs font-bold text-white mb-1">Q{i + 1}: {q.question}</div>
+                  <p className="text-xs text-slate-300 ml-2">
+                    Your answer: <span className={isCorrect ? 'text-emerald-300 font-semibold' : 'text-rose-300 font-semibold'}>{userAns !== undefined ? q.options[userAns] : 'None'}</span>
+                    {!isCorrect && <span className="block text-emerald-400 mt-0.5">Correct answer: {q.options[q.correctAnswer]}</span>}
+                  </p>
+                  <p className="text-[11px] text-slate-400 ml-2 mt-1 italic">{q.explanation}</p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => generateMegaExam()}
+              className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition inline-flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" /> Retake Chapter 5 Exam
+            </button>
+            <button
+              onClick={() => setExamState('intro')}
+              className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition inline-flex items-center gap-2"
+            >
+              Exam Home
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

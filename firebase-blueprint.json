@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "UserLearnerProfile": {
+      "title": "UserLearnerProfile",
+      "description": "Stores a student's Google account identity, first-login learning style profile, and study preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the signed-in student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google email address of the student.",
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the hub.",
+          "maxLength": 120
+        },
+        "learnerStyle": {
+          "type": "string",
+          "description": "Primary learning preference selected during first-login onboarding.",
+          "enum": ["visual", "practice", "notes", "auditory"]
+        },
+        "preferredQuizMode": {
+          "type": "string",
+          "description": "Preferred interactive quiz or study mode.",
+          "enum": ["choice", "type", "flashcards", "mixed"]
+        },
+        "studyGoal": {
+          "type": "string",
+          "description": "Student's optional focus or semester goal.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "learnerStyle", "preferredQuizMode", "createdAt", "updatedAt"]
+    },
+    "UserSubjectBundle": {
+      "title": "UserSubjectBundle",
+      "description": "Per-user synced Google Classroom resources, PDFs metadata, and personalized AI study guide for a subject.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Normalized subject workspace identifier.",
+          "enum": ["spanish", "math", "english", "global", "bible", "biology"]
+        },
+        "courseId": {
+          "type": "string",
+          "description": "Google Classroom course ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseName": {
+          "type": "string",
+          "description": "Google Classroom course display name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "syncedAt": {
+          "type": "string",
+          "description": "Human-readable sync timestamp label.",
+          "maxLength": 80
+        },
+        "topics": {
+          "type": "array",
+          "description": "Bounded list of Classroom topic names (max 50)."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of Classroom posts, assignments, and materials (max 100)."
+        },
+        "attachmentsMeta": {
+          "type": "array",
+          "description": "Bounded list of PDF, Doc, Slide, and Drive file metadata & summaries (max 60)."
+        },
+        "studyGuide": {
+          "type": "object",
+          "description": "Personalized study guide (notes, flashcards, practice questions, and map quiz if present)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last sync."
+        }
+      },
+      "required": ["ownerId", "subject", "courseId", "courseName", "syncedAt", "topics", "items", "attachmentsMeta", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserLearnerProfile" },
+      "description": "Private student learner profile and first-login personalization settings."
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/UserSubjectBundle" },
+      "description": "Per-user synced Google Classroom subject bundle containing PDFs, posts, and personalized study guide."
+    }
+  }
+}

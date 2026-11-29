@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything not explicitly permitted below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidSubjectKey(sub) {
+      return sub in ['spanish', 'math', 'english', 'global', 'bible', 'biology'];
+    }
+
+    function isValidLearnerProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'learnerStyle', 'preferredQuizMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'learnerStyle', 'preferredQuizMode', 'studyGoal', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 320
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.learnerStyle in ['visual', 'practice', 'notes', 'auditory']
+        && data.preferredQuizMode in ['choice', 'type', 'flashcards', 'mixed']
+        && (!('studyGoal' in data) || (data.studyGoal is string && data.studyGoal.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubjectBundle(data, userId, subjectId) {
+      return data.keys().hasAll(['ownerId', 'subject', 'courseId', 'courseName', 'syncedAt', 'topics', 'items', 'attachmentsMeta', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'subject', 'courseId', 'courseName', 'syncedAt', 'topics', 'items', 'attachmentsMeta', 'studyGuide', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.subject is string && data.subject == subjectId && isValidSubjectKey(data.subject)
+        && data.courseId is string && isValidId(data.courseId)
+        && data.courseName is string && data.courseName.size() >= 1 && data.courseName.size() <= 200
+        && data.syncedAt is string && data.syncedAt.size() >= 1 && data.syncedAt.size() <= 80
+        && data.topics is list && data.topics.size() <= 50 && (data.topics.size() == 0 || data.topics[0] is string)
+        && data.items is list && data.items.size() <= 100 && (data.items.size() == 0 || data.items[0] is map)
+        && data.attachmentsMeta is list && data.attachmentsMeta.size() <= 60 && (data.attachmentsMeta.size() == 0 || data.attachmentsMeta[0] is map)
+        && (!('studyGuide' in data) || data.studyGuide is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function hasOwnerProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidLearnerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidLearnerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'learnerStyle', 'preferredQuizMode', 'studyGoal', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /subjects/{subjectId} {
+        allow get: if isValidId(userId) && isValidId(subjectId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(subjectId)
+          && isOwner(userId)
+          && isValidSubjectBundle(incoming(), userId, subjectId)
+          && incoming().updatedAt == request.time
+          && hasOwnerProfile(userId);
+        allow update: if isValidId(userId)
+          && isValidId(subjectId)
+          && isOwner(userId)
+          && isValidSubjectBundle(incoming(), userId, subjectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().subject == existing().subject
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['courseId', 'courseName', 'syncedAt', 'topics', 'items', 'attachmentsMeta', 'studyGuide', 'updatedAt'])
+          && hasOwnerProfile(userId);
+        allow delete: if isValidId(userId) && isValidId(subjectId) && isOwner(userId);
+      }
+    }
+  }
+}
