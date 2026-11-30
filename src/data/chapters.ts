@@ -297,6 +297,26 @@ export const MONTHS_OF_YEAR: DayMonthItem[] = [
   { id: 'm12', spanish: 'diciembre', english: 'December', type: 'month' }
 ];
 
+export interface InterrogativeItem {
+  id: string;
+  spanish: string;
+  english: string;
+  example: string;
+}
+
+export const INTERROGATIVE_WORDS: InterrogativeItem[] = [
+  { id: 'int1', spanish: '¿Quién? / ¿Quiénes?', english: 'Who?', example: '¿Quién es el profesor?' },
+  { id: 'int2', spanish: '¿Qué?', english: 'What?', example: '¿Qué estudias?' },
+  { id: 'int3', spanish: '¿Dónde?', english: 'Where?', example: '¿Dónde está el libro?' },
+  { id: 'int4', spanish: '¿Adónde?', english: 'To where?', example: '¿Adónde vas?' },
+  { id: 'int5', spanish: '¿De dónde?', english: 'From where?', example: '¿De dónde eres?' },
+  { id: 'int6', spanish: '¿Cuándo?', english: 'When?', example: '¿Cuándo es el examen?' },
+  { id: 'int7', spanish: '¿Cómo?', english: 'How?', example: '¿Cómo estás?' },
+  { id: 'int8', spanish: '¿Por qué?', english: 'Why?', example: '¿Por qué estudias español?' },
+  { id: 'int9', spanish: '¿Cuál? / ¿Cuáles?', english: 'Which? / What?', example: '¿Cuál es tu número?' },
+  { id: 'int10', spanish: '¿Cuánto/a/os/as?', english: 'How much? / How many?', example: '¿Cuántos estudiantes hay?' }
+];
+
 export const CHAPTER_5_QUIZ: Question[] = [
   // 25 EASY VOCAB
   { id: 501, type: 'easy', question: 'What does "el borrador" mean?', options: ['eraser', 'calculator', 'notebook', 'clock'], correctAnswer: 0, explanation: '"el borrador" means eraser.' },

@@ -21,7 +21,8 @@ import {
   Layers,
   GraduationCap,
   Shuffle,
-  Calendar
+  Calendar,
+  HelpCircle
 } from 'lucide-react';
 import {
   VocabItem,
@@ -37,7 +38,9 @@ import {
   CHAPTER_5_QUIZ,
   NOTEBOOK_RANDOM_WORDS,
   DAYS_OF_WEEK,
-  MONTHS_OF_YEAR
+  MONTHS_OF_YEAR,
+  INTERROGATIVE_WORDS,
+  InterrogativeItem
 } from './data/chapters';
 
 // Helper to convert number 0-100 to Spanish word
@@ -76,7 +79,7 @@ function speakSpanish(text: string) {
 
 export default function App() {
   const [currentChapter, setCurrentChapter] = useState<'chapter4' | 'chapter5'>('chapter5');
-  const [activeTab, setActiveTab] = useState<'overview' | 'vocab' | 'numbers' | 'clocks' | 'verbs' | 'grammar' | 'randomWords' | 'daysMonths' | 'customVocabQuiz' | 'megaExam' | 'quiz'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'vocab' | 'numbers' | 'clocks' | 'verbs' | 'grammar' | 'randomWords' | 'daysMonths' | 'interrogatives' | 'customVocabQuiz' | 'megaExam' | 'quiz'>('overview');
 
   const vocabData = currentChapter === 'chapter4' ? CHAPTER_4_VOCAB : CHAPTER_5_VOCAB;
   const verbData = currentChapter === 'chapter4' ? CHAPTER_4_VERBS : CHAPTER_5_VERBS;
@@ -136,6 +139,7 @@ export default function App() {
           <NavLink active={activeTab === 'grammar'} onClick={() => setActiveTab('grammar')} icon={<FileText className="w-4 h-4" />} label="Grammar" />
           <NavLink active={activeTab === 'randomWords'} onClick={() => setActiveTab('randomWords')} icon={<Shuffle className="w-4 h-4" />} label="Random Words" />
           <NavLink active={activeTab === 'daysMonths'} onClick={() => setActiveTab('daysMonths')} icon={<Calendar className="w-4 h-4" />} label="Days & Months" />
+          <NavLink active={activeTab === 'interrogatives'} onClick={() => setActiveTab('interrogatives')} icon={<HelpCircle className="w-4 h-4" />} label="Interrogatives" />
           <NavLink active={activeTab === 'customVocabQuiz'} onClick={() => setActiveTab('customVocabQuiz')} icon={<Layers className="w-4 h-4" />} label="Custom Vocab Quiz" />
           <NavLink active={activeTab === 'megaExam'} onClick={() => setActiveTab('megaExam')} icon={<Award className="w-4 h-4" />} label="Massive Exam (All)" highlight />
           <NavLink active={activeTab === 'quiz'} onClick={() => setActiveTab('quiz')} icon={<Award className="w-4 h-4" />} label="Vocab Quizzes" />
@@ -152,6 +156,7 @@ export default function App() {
         <MobileNavLink active={activeTab === 'grammar'} onClick={() => setActiveTab('grammar')} label="Grammar" />
         <MobileNavLink active={activeTab === 'randomWords'} onClick={() => setActiveTab('randomWords')} label="Random Words" />
         <MobileNavLink active={activeTab === 'daysMonths'} onClick={() => setActiveTab('daysMonths')} label="Days & Months" />
+        <MobileNavLink active={activeTab === 'interrogatives'} onClick={() => setActiveTab('interrogatives')} label="Interrogatives" />
         <MobileNavLink active={activeTab === 'customVocabQuiz'} onClick={() => setActiveTab('customVocabQuiz')} label="Custom Vocab" />
         <MobileNavLink active={activeTab === 'megaExam'} onClick={() => setActiveTab('megaExam')} label="Massive Exam" />
         <MobileNavLink active={activeTab === 'quiz'} onClick={() => setActiveTab('quiz')} label="Vocab Quizzes" />
@@ -167,6 +172,7 @@ export default function App() {
         {activeTab === 'grammar' && <GrammarTab currentChapter={currentChapter} />}
         {activeTab === 'randomWords' && <RandomWordsTab />}
         {activeTab === 'daysMonths' && <DaysMonthsTab />}
+        {activeTab === 'interrogatives' && <InterrogativeTab />}
         {activeTab === 'customVocabQuiz' && <CustomVocabQuizTab />}
         {activeTab === 'megaExam' && <MegaExamTab />}
         {activeTab === 'quiz' && <QuizTab currentChapter={currentChapter} quizData={quizData} />}
@@ -2735,3 +2741,318 @@ function MegaExamTab() {
   );
 }
 
+// --- INTERROGATIVE WORDS TAB ---
+function InterrogativeTab() {
+  const [viewMode, setViewMode] = useState<'study' | 'test'>('study');
+  const [testFormat, setTestFormat] = useState<'choice' | 'type'>('choice');
+  const [direction, setDirection] = useState<'en-es' | 'es-en'>('en-es');
+  const [deck, setDeck] = useState<Array<{ item: InterrogativeItem; askSpanish: boolean; options: string[] }>>([]);
+  const [index, setIndex] = useState<number>(0);
+  const [typedGuess, setTypedGuess] = useState<string>('');
+  const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<'correct' | 'incorrect' | null>(null);
+  const [score, setScore] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 });
+  const [roundFinished, setRoundFinished] = useState<boolean>(false);
+
+  const buildDeck = (dir: 'en-es' | 'es-en') => {
+    const pool = [...INTERROGATIVE_WORDS].sort(() => Math.random() - 0.5);
+    return pool.map((item) => {
+      const askSpanish = dir === 'en-es';
+      const correctStr = askSpanish ? item.spanish : item.english;
+      const distractors = INTERROGATIVE_WORDS
+        .filter((other) => other.id !== item.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map((other) => (askSpanish ? other.spanish : other.english));
+      const options = [correctStr, ...distractors].sort(() => Math.random() - 0.5);
+      return { item, askSpanish, options };
+    });
+  };
+
+  const startNewRound = (dir: 'en-es' | 'es-en' = direction) => {
+    setDeck(buildDeck(dir));
+    setIndex(0);
+    setTypedGuess('');
+    setSelectedChoice(null);
+    setFeedback(null);
+    setScore({ correct: 0, total: 0 });
+    setRoundFinished(false);
+  };
+
+  useEffect(() => {
+    startNewRound(direction);
+  }, [direction]);
+
+  const currentCard = deck[index];
+
+  const normalizeText = (s: string) =>
+    s.toLowerCase().trim().replace(/[¿?]/g, '').replace(/\s+/g, ' ').replace(/ñ/g, 'n').replace(/é/g, 'e').replace(/í/g, 'i').replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/á/g, 'a');
+
+  const checkTypedAnswer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentCard || feedback !== null) return;
+
+    const expectedRaw = currentCard.askSpanish ? currentCard.item.spanish : currentCard.item.english;
+    const userClean = normalizeText(typedGuess);
+    const expectedClean = normalizeText(expectedRaw);
+
+    const isMatch = expectedClean.includes(userClean) || userClean.includes(expectedClean);
+    setFeedback(isMatch ? 'correct' : 'incorrect');
+    setScore((s) => ({ correct: s.correct + (isMatch ? 1 : 0), total: s.total + 1 }));
+    speakSpanish(currentCard.item.spanish);
+  };
+
+  const handleChoiceSelect = (option: string) => {
+    if (!currentCard || feedback !== null) return;
+    const expected = currentCard.askSpanish ? currentCard.item.spanish : currentCard.item.english;
+    const isMatch = option === expected;
+    setSelectedChoice(option);
+    setFeedback(isMatch ? 'correct' : 'incorrect');
+    setScore((s) => ({ correct: s.correct + (isMatch ? 1 : 0), total: s.total + 1 }));
+    speakSpanish(currentCard.item.spanish);
+  };
+
+  const handleNextCard = () => {
+    if (index + 1 >= deck.length) {
+      setRoundFinished(true);
+    } else {
+      setIndex((i) => i + 1);
+      setTypedGuess('');
+      setSelectedChoice(null);
+      setFeedback(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-fadeIn max-w-4xl mx-auto">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-white">Interrogative Words (Palabras Interrogativas)</h2>
+          <p className="text-xs text-slate-400">
+            Study and test on question words (*¿Quién?, ¿Qué?, ¿Dónde?, etc.*) with Multiple Choice and Type-it-out fill-in-the-blank modes.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setViewMode('study')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${
+              viewMode === 'study' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-300 border border-slate-800'
+            }`}
+          >
+            Study Reference List
+          </button>
+          <button
+            onClick={() => setViewMode('test')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${
+              viewMode === 'test' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-300 border border-slate-800'
+            }`}
+          >
+            Test Mode
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'study' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {INTERROGATIVE_WORDS.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => speakSpanish(item.example)}
+              className="rounded-2xl bg-slate-900 border border-slate-800 hover:border-indigo-500 p-5 shadow-lg cursor-pointer transition group space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-lg font-bold text-white group-hover:text-indigo-300">{item.spanish}</span>
+                <Volume2 className="w-4 h-4 text-slate-500 group-hover:text-indigo-400" />
+              </div>
+              <div className="text-xs font-semibold text-emerald-400">Meaning: {item.english}</div>
+              <div className="text-xs text-slate-400 italic bg-slate-950 p-2.5 rounded-xl border border-slate-800/80">
+                Example: "{item.example}"
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : roundFinished ? (
+        <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 text-center shadow-2xl space-y-6 max-w-xl mx-auto">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center mx-auto shadow-lg">
+            <Award className="w-8 h-8 text-white" />
+          </div>
+          <div>
+            <h3 className="text-2xl font-black text-white mb-2">Quiz Round Complete!</h3>
+            <p className="text-sm text-slate-400">
+              Score: <span className="text-indigo-400 font-bold">{score.correct}</span> / <span className="text-white font-bold">{score.total}</span> ({Math.round((score.correct / Math.max(1, score.total)) * 100)}%)
+            </p>
+          </div>
+          <button
+            onClick={() => startNewRound(direction)}
+            className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition inline-flex items-center gap-2"
+          >
+            <Shuffle className="w-4 h-4" /> Try Again
+          </button>
+        </div>
+      ) : (
+        currentCard && (
+          <div className="space-y-4 max-w-2xl mx-auto">
+            {/* Options Bar: Test Format & Direction */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-3">
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => { setTestFormat('choice'); setFeedback(null); setSelectedChoice(null); setTypedGuess(''); }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    testFormat === 'choice' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Multiple Choice
+                </button>
+                <button
+                  onClick={() => { setTestFormat('type'); setFeedback(null); setSelectedChoice(null); setTypedGuess(''); }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    testFormat === 'type' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Fill in the Blank (Type It Out)
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setDirection('en-es')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    direction === 'en-es' ? 'bg-emerald-600 text-white' : 'bg-slate-950 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  EN → ES
+                </button>
+                <button
+                  onClick={() => setDirection('es-en')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    direction === 'es-en' ? 'bg-emerald-600 text-white' : 'bg-slate-950 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  ES → EN
+                </button>
+              </div>
+            </div>
+
+            {/* Quiz Card */}
+            <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 shadow-2xl space-y-6">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
+                  Interrogative Words • {index + 1} of {deck.length} • Score: {score.correct}/{score.total}
+                </span>
+                <button
+                  onClick={() => startNewRound(direction)}
+                  className="text-xs text-slate-400 hover:text-white flex items-center gap-1"
+                >
+                  <Shuffle className="w-3.5 h-3.5" /> Restart
+                </button>
+              </div>
+
+              <div className="text-center py-2">
+                <span className="text-[11px] uppercase tracking-widest font-semibold text-slate-500">
+                  {currentCard.askSpanish ? 'Translate to Spanish' : 'Translate to English'}
+                </span>
+                <div className="text-3xl font-black text-white my-3">
+                  {currentCard.askSpanish ? currentCard.item.english : currentCard.item.spanish}
+                </div>
+                {currentCard.askSpanish && (
+                  <button
+                    type="button"
+                    onClick={() => speakSpanish(currentCard.item.spanish)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-xs text-slate-300 hover:text-white transition"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" /> Listen Pronunciation
+                  </button>
+                )}
+              </div>
+
+              {testFormat === 'choice' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {currentCard.options.map((opt) => {
+                    const expected = currentCard.askSpanish ? currentCard.item.spanish : currentCard.item.english;
+                    const isSelected = selectedChoice === opt;
+                    const isCorrectOpt = opt === expected;
+
+                    let cardStyle = 'border-slate-800 bg-slate-950 text-slate-200 hover:border-emerald-500/60';
+                    if (feedback !== null) {
+                      if (isCorrectOpt) {
+                        cardStyle = 'border-emerald-500 bg-emerald-950/30 text-emerald-300 font-bold';
+                      } else if (isSelected) {
+                        cardStyle = 'border-rose-500 bg-rose-950/30 text-rose-300';
+                      } else {
+                        cardStyle = 'border-slate-800/60 bg-slate-950/50 text-slate-500';
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={feedback !== null}
+                        onClick={() => handleChoiceSelect(opt)}
+                        className={`p-4 rounded-xl border text-center text-sm font-semibold transition ${cardStyle}`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <form onSubmit={checkTypedAnswer} className="space-y-4">
+                  <input
+                    type="text"
+                    placeholder={currentCard.askSpanish ? 'Type Spanish (e.g. ¿Quién?)...' : 'Type English (e.g. Who?)...'}
+                    value={typedGuess}
+                    onChange={(e) => setTypedGuess(e.target.value)}
+                    disabled={feedback !== null}
+                    className={`w-full px-4 py-3 rounded-xl bg-slate-950 border text-center text-lg font-medium text-white focus:outline-none transition ${
+                      feedback === 'correct'
+                        ? 'border-emerald-500 bg-emerald-950/20'
+                        : feedback === 'incorrect'
+                        ? 'border-rose-500 bg-rose-950/20'
+                        : 'border-slate-700 focus:border-indigo-500'
+                    }`}
+                    autoFocus
+                  />
+                  {feedback === null && (
+                    <button
+                      type="submit"
+                      className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition shadow-lg shadow-emerald-600/30"
+                    >
+                      Check Answer
+                    </button>
+                  )}
+                </form>
+              )}
+
+              {feedback !== null && (
+                <div className="space-y-4 pt-2 border-t border-slate-800">
+                  <div className={`flex items-center justify-center gap-2 text-sm font-semibold ${feedback === 'correct' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {feedback === 'correct' ? (
+                      <>
+                        <CheckCircle2 className="w-5 h-5" /> ¡Correcto! {currentCard.item.english} = <span className="font-bold">{currentCard.item.spanish}</span>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="w-5 h-5" /> Answer: <span className="text-white">{currentCard.item.english} = {currentCard.item.spanish}</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-400 text-center italic bg-slate-950 p-2 rounded-xl">
+                    Example: "{currentCard.item.example}"
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleNextCard}
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:opacity-90 text-white font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg"
+                  >
+                    {index + 1 >= deck.length ? 'Finish Round' : 'Next Question'} <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
