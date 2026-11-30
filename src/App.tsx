@@ -79,7 +79,7 @@ function speakSpanish(text: string) {
 
 export default function App() {
   const [currentChapter, setCurrentChapter] = useState<'chapter4' | 'chapter5'>('chapter5');
-  const [activeTab, setActiveTab] = useState<'overview' | 'vocab' | 'numbers' | 'clocks' | 'verbs' | 'grammar' | 'randomWords' | 'daysMonths' | 'interrogatives' | 'customVocabQuiz' | 'megaExam' | 'quiz'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'vocab' | 'numbers' | 'clocks' | 'verbs' | 'grammar' | 'grammarQuiz' | 'randomWords' | 'daysMonths' | 'interrogatives' | 'customVocabQuiz' | 'megaExam' | 'quiz'>('overview');
 
   const vocabData = currentChapter === 'chapter4' ? CHAPTER_4_VOCAB : CHAPTER_5_VOCAB;
   const verbData = currentChapter === 'chapter4' ? CHAPTER_4_VERBS : CHAPTER_5_VERBS;
@@ -137,6 +137,7 @@ export default function App() {
           <NavLink active={activeTab === 'clocks'} onClick={() => setActiveTab('clocks')} icon={<Clock className="w-4 h-4" />} label="Clocks" />
           <NavLink active={activeTab === 'verbs'} onClick={() => setActiveTab('verbs')} icon={<BookmarkCheck className="w-4 h-4" />} label="Verb Charts" />
           <NavLink active={activeTab === 'grammar'} onClick={() => setActiveTab('grammar')} icon={<FileText className="w-4 h-4" />} label="Grammar" />
+          <NavLink active={activeTab === 'grammarQuiz'} onClick={() => setActiveTab('grammarQuiz')} icon={<Award className="w-4 h-4" />} label="Grammar Quiz" highlight />
           <NavLink active={activeTab === 'randomWords'} onClick={() => setActiveTab('randomWords')} icon={<Shuffle className="w-4 h-4" />} label="Random Words" />
           <NavLink active={activeTab === 'daysMonths'} onClick={() => setActiveTab('daysMonths')} icon={<Calendar className="w-4 h-4" />} label="Days & Months" />
           <NavLink active={activeTab === 'interrogatives'} onClick={() => setActiveTab('interrogatives')} icon={<HelpCircle className="w-4 h-4" />} label="Interrogatives" />
@@ -154,6 +155,7 @@ export default function App() {
         <MobileNavLink active={activeTab === 'clocks'} onClick={() => setActiveTab('clocks')} label="Clocks" />
         <MobileNavLink active={activeTab === 'verbs'} onClick={() => setActiveTab('verbs')} label="Verbs" />
         <MobileNavLink active={activeTab === 'grammar'} onClick={() => setActiveTab('grammar')} label="Grammar" />
+        <MobileNavLink active={activeTab === 'grammarQuiz'} onClick={() => setActiveTab('grammarQuiz')} label="Grammar Quiz" />
         <MobileNavLink active={activeTab === 'randomWords'} onClick={() => setActiveTab('randomWords')} label="Random Words" />
         <MobileNavLink active={activeTab === 'daysMonths'} onClick={() => setActiveTab('daysMonths')} label="Days & Months" />
         <MobileNavLink active={activeTab === 'interrogatives'} onClick={() => setActiveTab('interrogatives')} label="Interrogatives" />
@@ -170,6 +172,7 @@ export default function App() {
         {activeTab === 'clocks' && <ClocksTab />}
         {activeTab === 'verbs' && <VerbsTab verbData={verbData} />}
         {activeTab === 'grammar' && <GrammarTab currentChapter={currentChapter} />}
+        {activeTab === 'grammarQuiz' && <GrammarQuizTab />}
         {activeTab === 'randomWords' && <RandomWordsTab />}
         {activeTab === 'daysMonths' && <DaysMonthsTab />}
         {activeTab === 'interrogatives' && <InterrogativeTab />}
@@ -3050,6 +3053,298 @@ function InterrogativeTab() {
                 </div>
               )}
             </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+// --- GRAMMAR QUIZ TAB ---
+function GrammarQuizTab() {
+  const [testFormat, setTestFormat] = useState<'choice' | 'type'>('choice');
+  const [index, setIndex] = useState<number>(0);
+  const [typedGuess, setTypedGuess] = useState<string>('');
+  const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<'correct' | 'incorrect' | null>(null);
+  const [score, setScore] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 });
+  const [roundFinished, setRoundFinished] = useState<boolean>(false);
+
+  const grammarBank = [
+    {
+      id: 'g1',
+      question: 'Fill in the blank: Yo ___ que estudiar para el examen de español.',
+      expected: 'tengo',
+      options: ['tengo', 'hay', 'es', 'voy'],
+      explanation: 'Specific person obligation uses "tener que" -> tengo que.'
+    },
+    {
+      id: 'g2',
+      question: 'Fill in the blank: ___ que entregar la tarea mañana.',
+      expected: 'Hay',
+      options: ['Hay', 'Tengo', 'Estoy', 'Voy'],
+      explanation: 'Impersonal obligation uses "hay que" (one must).'
+    },
+    {
+      id: 'g3',
+      question: 'Fill in the blank: Voy ___ gimnasio después de las clases.',
+      expected: 'al',
+      options: ['al', 'del', 'a la', 'en el'],
+      explanation: 'Preposition "a" + masculine article "el" combine into contraction "al".'
+    },
+    {
+      id: 'g4',
+      question: 'Fill in the blank: Este libro es ___ profesor de español.',
+      expected: 'del',
+      options: ['del', 'al', 'de la', 'en el'],
+      explanation: 'Preposition "de" + masculine article "el" combine into contraction "del".'
+    },
+    {
+      id: 'g5',
+      question: 'Which interrogative word means "Where?" (location/position)?',
+      expected: '¿Dónde?',
+      options: ['¿Dónde?', '¿Cuándo?', '¿Quién?', '¿Cómo?'],
+      explanation: '"¿Dónde?" asks for location where something is.'
+    },
+    {
+      id: 'g6',
+      question: 'Which interrogative word means "To where?" (movement destination)?',
+      expected: '¿Adónde?',
+      options: ['¿Adónde?', '¿De dónde?', '¿Dónde?', '¿Qué?'],
+      explanation: '"¿Adónde?" asks destination of movement (To where?).'
+    },
+    {
+      id: 'g7',
+      question: 'Which interrogative word means "From where?" (origin)?',
+      expected: '¿De dónde?',
+      options: ['¿De dónde?', '¿Adónde?', '¿Cuándo?', '¿Quién?'],
+      explanation: '"¿De dónde?" asks origin (From where?).'
+    },
+    {
+      id: 'g8',
+      question: 'Which interrogative word means "When?"',
+      expected: '¿Cuándo?',
+      options: ['¿Cuándo?', '¿Dónde?', '¿Cómo?', '¿Quién?'],
+      explanation: '"¿Cuándo?" means When?'
+    },
+    {
+      id: 'g9',
+      question: 'Which interrogative word means "Who?"',
+      expected: '¿Quién?',
+      options: ['¿Quién?', '¿Qué?', '¿Cuál?', '¿Cuánto?'],
+      explanation: '"¿Quién?" means Who?'
+    },
+    {
+      id: 'g10',
+      question: 'Fill in the blank: ¿___ es tu número de teléfono?',
+      expected: 'Cuál',
+      options: ['Cuál', 'Qué', 'Quién', 'Dónde'],
+      explanation: 'When asking for a specific item from a selection or phone number/address, use "¿Cuál?".'
+    }
+  ];
+
+  const [questions, setQuestions] = useState<Array<{ id: string; question: string; expected: string; options: string[]; explanation: string }>>([]);
+
+  const startRound = () => {
+    const shuffled = [...grammarBank].sort(() => Math.random() - 0.5).map(q => ({
+      ...q,
+      options: [...q.options].sort(() => Math.random() - 0.5)
+    }));
+    setQuestions(shuffled);
+    setIndex(0);
+    setTypedGuess('');
+    setSelectedChoice(null);
+    setFeedback(null);
+    setScore({ correct: 0, total: 0 });
+    setRoundFinished(false);
+  };
+
+  useEffect(() => {
+    startRound();
+  }, []);
+
+  const currentQ = questions[index];
+
+  const normalizeText = (s: string) =>
+    s.toLowerCase().trim().replace(/[¿?]/g, '').replace(/\s+/g, ' ').replace(/ñ/g, 'n').replace(/é/g, 'e').replace(/í/g, 'i').replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/á/g, 'a');
+
+  const checkTypedAnswer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentQ || feedback !== null) return;
+
+    const userClean = normalizeText(typedGuess);
+    const expectedClean = normalizeText(currentQ.expected);
+    const isMatch = expectedClean.includes(userClean) || userClean.includes(expectedClean);
+
+    setFeedback(isMatch ? 'correct' : 'incorrect');
+    setScore(s => ({ correct: s.correct + (isMatch ? 1 : 0), total: s.total + 1 }));
+  };
+
+  const handleChoiceSelect = (opt: string) => {
+    if (!currentQ || feedback !== null) return;
+    const isMatch = opt === currentQ.expected;
+    setSelectedChoice(opt);
+    setFeedback(isMatch ? 'correct' : 'incorrect');
+    setScore(s => ({ correct: s.correct + (isMatch ? 1 : 0), total: s.total + 1 }));
+  };
+
+  const handleNext = () => {
+    if (index + 1 >= questions.length) {
+      setRoundFinished(true);
+    } else {
+      setIndex(i => i + 1);
+      setTypedGuess('');
+      setSelectedChoice(null);
+      setFeedback(null);
+    }
+  };
+
+  const progressPct = questions.length > 0 ? ((index + 1) / questions.length) * 100 : 0;
+
+  return (
+    <div className="space-y-6 animate-fadeIn max-w-3xl mx-auto">
+      <div className="text-center">
+        <h2 className="text-2xl font-bold text-white">Grammar Words &amp; Concepts Quiz</h2>
+        <p className="text-xs text-slate-400">Test your mastery of tener que vs hay que, al/del contractions, and interrogative words.</p>
+      </div>
+
+      <div className="flex items-center justify-center gap-2 bg-slate-900 border border-slate-800 p-2 rounded-2xl max-w-sm mx-auto">
+        <button
+          onClick={() => { setTestFormat('choice'); setFeedback(null); setSelectedChoice(null); setTypedGuess(''); }}
+          className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${testFormat === 'choice' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}
+        >
+          Multiple Choice
+        </button>
+        <button
+          onClick={() => { setTestFormat('type'); setFeedback(null); setSelectedChoice(null); setTypedGuess(''); }}
+          className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${testFormat === 'type' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}
+        >
+          Fill in the Blank (Type)
+        </button>
+      </div>
+
+      {roundFinished ? (
+        <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 text-center shadow-2xl space-y-6 max-w-xl mx-auto">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center mx-auto shadow-lg">
+            <Award className="w-8 h-8 text-white" />
+          </div>
+          <div>
+            <h3 className="text-2xl font-black text-white mb-2">Grammar Quiz Complete!</h3>
+            <p className="text-sm text-slate-400">
+              Score: <span className="text-indigo-400 font-bold">{score.correct}</span> / <span className="text-white font-bold">{score.total}</span> ({Math.round((score.correct / Math.max(1, score.total)) * 100)}%)
+            </p>
+          </div>
+          <button
+            onClick={startRound}
+            className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition inline-flex items-center gap-2"
+          >
+            <RefreshCw className="w-4 h-4" /> Try Again
+          </button>
+        </div>
+      ) : (
+        currentQ && (
+          <div className="rounded-3xl bg-slate-900 border border-slate-800 p-8 shadow-2xl space-y-6">
+            <div className="space-y-3 pb-4 border-b border-slate-800">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-indigo-400">
+                  Question {index + 1} of {questions.length} (Score: {score.correct}/{score.total})
+                </span>
+                <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold">
+                  Grammar Quiz
+                </span>
+              </div>
+              <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${progressPct}%` }} />
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-white mb-6 leading-relaxed">{currentQ.question}</h3>
+
+              {testFormat === 'choice' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {currentQ.options.map((opt) => {
+                    const isSelected = selectedChoice === opt;
+                    const isCorrectOpt = opt === currentQ.expected;
+
+                    let cardStyle = 'border-slate-800 bg-slate-950 text-slate-200 hover:border-emerald-500/60';
+                    if (feedback !== null) {
+                      if (isCorrectOpt) {
+                        cardStyle = 'border-emerald-500 bg-emerald-950/30 text-emerald-300 font-bold';
+                      } else if (isSelected) {
+                        cardStyle = 'border-rose-500 bg-rose-950/30 text-rose-300';
+                      } else {
+                        cardStyle = 'border-slate-800/60 bg-slate-950/50 text-slate-500';
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={feedback !== null}
+                        onClick={() => handleChoiceSelect(opt)}
+                        className={`p-4 rounded-xl border text-center text-sm font-semibold transition ${cardStyle}`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <form onSubmit={checkTypedAnswer} className="space-y-4">
+                  <input
+                    type="text"
+                    placeholder="Type your answer (e.g. tengo, ¿Dónde?)..."
+                    value={typedGuess}
+                    onChange={(e) => setTypedGuess(e.target.value)}
+                    disabled={feedback !== null}
+                    className={`w-full px-4 py-3 rounded-xl bg-slate-950 border text-center text-lg font-medium text-white focus:outline-none transition ${
+                      feedback === 'correct'
+                        ? 'border-emerald-500 bg-emerald-950/20'
+                        : feedback === 'incorrect'
+                        ? 'border-rose-500 bg-rose-950/20'
+                        : 'border-slate-700 focus:border-indigo-500'
+                    }`}
+                    autoFocus
+                  />
+                  {feedback === null && (
+                    <button
+                      type="submit"
+                      className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition shadow-lg shadow-emerald-600/30"
+                    >
+                      Check Answer
+                    </button>
+                  )}
+                </form>
+              )}
+            </div>
+
+            {feedback !== null && (
+              <div className="space-y-4 pt-4 border-t border-slate-800">
+                <div className={`flex items-center justify-center gap-2 text-sm font-semibold ${feedback === 'correct' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {feedback === 'correct' ? (
+                    <>
+                      <CheckCircle2 className="w-5 h-5" /> ¡Correcto! Answer is <span className="font-bold">{currentQ.expected}</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="w-5 h-5" /> Correct Answer: <span className="text-white font-bold">{currentQ.expected}</span>
+                    </>
+                  )}
+                </div>
+                <p className="text-xs text-slate-400 text-center italic bg-slate-950 p-2.5 rounded-xl border border-slate-800/80">
+                  {currentQ.explanation}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:opacity-90 text-white font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg"
+                >
+                  {index + 1 >= questions.length ? 'Finish Quiz' : 'Next Question'} <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
         )
       )}
