@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import StudyLab from './StudyLab';
 import React, { useState, useEffect } from 'react';
 import {
   BookOpen,
@@ -59,11 +60,15 @@ function numberToSpanish(n: number): string {
     return ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince'][n - 1];
   }
   if (n < 20) {
+    if (n === 16) return 'dieciséis';
     return 'dieci' + numberToSpanish(n - 10);
   }
   if (n === 20) return 'veinte';
   if (n < 30) {
-    return n === 21 ? 'veintiún' : 'veinti' + numberToSpanish(n - 20);
+    if (n === 22) return 'veintidós';
+    if (n === 23) return 'veintitrés';
+    if (n === 26) return 'veintiséis';
+    return 'veinti' + numberToSpanish(n - 20);
   }
   const tensMap: Record<number, string> = {
     30: 'treinta', 40: 'cuarenta', 50: 'cincuenta',
@@ -88,6 +93,7 @@ function speakSpanish(text: string) {
 export default function App() {
   const [currentChapter, setCurrentChapter] = useState<'chapter4' | 'chapter5' | 'chapter67'>('chapter67');
   const [activeTab, setActiveTab] = useState<
+    | 'lab'
     | 'overview'
     | 'vocab'
     | 'numbers'
@@ -189,6 +195,7 @@ export default function App() {
         {/* Quick Nav Tabs */}
         <nav className="hidden xl:flex items-center space-x-1 bg-slate-950/60 p-1 rounded-xl border border-slate-800/80">
           <NavLink active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={<BookOpen className="w-4 h-4" />} label="Overview" />
+          <NavLink active={activeTab === 'lab'} onClick={() => setActiveTab('lab')} icon={<Sparkles className="w-4 h-4" />} label="Study Lab" />
           <NavLink active={activeTab === 'vocab'} onClick={() => setActiveTab('vocab')} icon={<Layers className="w-4 h-4" />} label="Vocab" />
           {currentChapter !== 'chapter67' && (
             <>
@@ -218,6 +225,7 @@ export default function App() {
       {/* Mobile Subheader Nav */}
       <div className="xl:hidden flex overflow-x-auto space-x-2 bg-slate-900 border-b border-slate-800 p-2 scrollbar-none">
         <MobileNavLink active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} label="Overview" />
+        <MobileNavLink active={activeTab === 'lab'} onClick={() => setActiveTab('lab')} label="Study Lab" />
         <MobileNavLink active={activeTab === 'vocab'} onClick={() => setActiveTab('vocab')} label="Vocab" />
         {currentChapter !== 'chapter67' && (
           <>
@@ -245,6 +253,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+        {activeTab === 'lab' && <StudyLab key={currentChapter} chapter={currentChapter} vocab={vocabData} verbs={verbData} speak={speakSpanish} />}
         {activeTab === 'overview' && <OverviewTab currentChapter={currentChapter} setActiveTab={setActiveTab} vocabCount={vocabData.length} />}
         {activeTab === 'vocab' && <VocabTab currentChapter={currentChapter} vocabData={vocabData} />}
         {activeTab === 'numbers' && currentChapter !== 'chapter67' && <NumbersTab />}
